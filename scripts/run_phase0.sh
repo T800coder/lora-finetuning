@@ -80,7 +80,13 @@ run_prep() {
   load_env_file
 
   python -m pip install --upgrade pip
+  if [[ "$(uname -s)" == "Linux" ]]; then
+    TORCH_INDEX="${TORCH_INDEX_URL:-https://download.pytorch.org/whl/cu126}"
+    echo "[env] Installing CUDA 12.6 PyTorch from $TORCH_INDEX..."
+    python -m pip install --index-url "$TORCH_INDEX" "torch==2.14.1+cu126"
+  fi
   python -m pip install -e ".[qlora,dev]"
+  python -c "import torch; print('torch:', torch.__version__, 'cuda:', torch.version.cuda)"
 
   mkdir -p "$REPO_DIR/runs/phase0" "$REPO_DIR/data/raw/massive-1.1" "$REPO_DIR/models"
 
@@ -119,7 +125,8 @@ run_gpu() {
     --data-dir "$REPO_DIR/data/raw/massive-1.1" \
     --local-models-dir "$REPO_DIR/models" \
     --out-dir "$REPO_DIR/runs/phase0" \
-    --local-files-only
+    --local-files-only \
+    --require-cuda
 }
 
 if [[ "$MODE" == "auto" ]]; then

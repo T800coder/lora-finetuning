@@ -464,6 +464,7 @@ def run_phase0_probe(
     local_models_dir: Path | None = None,
     local_files_only: bool = False,
     tokenizer_only: bool = False,
+    require_cuda: bool = False,
     max_dev_examples: int | None = None,
     lora_r: int = 16,
     lora_alpha: int = 32,
@@ -473,6 +474,12 @@ def run_phase0_probe(
     seed: int = 42,
 ) -> dict[str, Any]:
     """Run Phase 0 fertility + VRAM + 1-step smoke check across shortlisted base models."""
+    if require_cuda and not torch.cuda.is_available():
+        raise RuntimeError(
+            "CUDA is required (--require-cuda) but torch.cuda.is_available() is False. "
+            "Check PyTorch CUDA build vs NVIDIA driver version."
+        )
+
     load_dotenv()
     hf_token = os.environ.get("HF_TOKEN") or None
     if os.environ.get("HF_HUB_OFFLINE") == "1" or os.environ.get("TRANSFORMERS_OFFLINE") == "1":
@@ -541,6 +548,7 @@ def run_phase0_probe(
             "smoke_max_length": smoke_max_length,
             "slot_format": slot_format,
             "tokenizer_only": tokenizer_only,
+            "require_cuda": require_cuda,
             "local_files_only": local_files_only,
         },
         seed=seed,
@@ -560,6 +568,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--models", nargs="+", default=None)
     parser.add_argument("--local-files-only", action="store_true")
     parser.add_argument("--tokenizer-only", action="store_true")
+    parser.add_argument("--require-cuda", action="store_true")
     parser.add_argument("--max-dev-examples", type=int, default=None)
     parser.add_argument("--lora-r", type=int, default=16)
     parser.add_argument("--lora-alpha", type=int, default=32)
@@ -581,6 +590,7 @@ def main(argv: list[str] | None = None) -> int:
         local_models_dir=args.local_models_dir,
         local_files_only=args.local_files_only,
         tokenizer_only=args.tokenizer_only,
+        require_cuda=args.require_cuda,
         max_dev_examples=args.max_dev_examples,
         lora_r=int(cfg.get("lora_r", args.lora_r)),
         lora_alpha=int(cfg.get("lora_alpha", args.lora_alpha)),

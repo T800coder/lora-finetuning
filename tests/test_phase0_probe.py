@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
+import pytest
+import torch
+
 from lora_ft.data.massive import MassiveExample
 from lora_ft.phase0.probe import (
     _align_parallel_examples,
     _build_smoke_batch,
     _render_markdown_summary,
     compute_tokenizer_fertility,
+    run_phase0_probe,
 )
 
 
@@ -97,3 +103,11 @@ def test_render_markdown_summary_formats_table() -> None:
     )
     assert "Qwen/Qwen3-1.7B-Base" in md
     assert "1.6667" in md
+
+
+def test_run_phase0_probe_require_cuda_fails_without_cuda(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    with pytest.raises(RuntimeError, match="CUDA is required"):
+        run_phase0_probe(data_dir=tmp_path, out_dir=tmp_path / "out", require_cuda=True)
