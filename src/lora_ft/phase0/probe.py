@@ -484,6 +484,8 @@ def run_phase0_probe(
     hf_token = os.environ.get("HF_TOKEN") or None
     if os.environ.get("HF_HUB_OFFLINE") == "1" or os.environ.get("TRANSFORMERS_OFFLINE") == "1":
         local_files_only = True
+    if local_files_only:
+        os.environ.setdefault("USE_HUB_KERNELS", "0")
 
     torch.manual_seed(seed)
     hi_path = data_dir / "hi-IN.jsonl"

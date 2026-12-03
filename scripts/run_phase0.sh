@@ -119,6 +119,7 @@ run_gpu() {
 
   export HF_HUB_OFFLINE="${HF_HUB_OFFLINE:-1}"
   export TRANSFORMERS_OFFLINE="${TRANSFORMERS_OFFLINE:-1}"
+  export USE_HUB_KERNELS="${USE_HUB_KERNELS:-0}"
 
   python -m lora_ft.phase0.probe \
     --config "$REPO_DIR/configs/phase0.yaml" \

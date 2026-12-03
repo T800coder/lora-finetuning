@@ -16,5 +16,6 @@ mkdir -p "$REPO_DIR/runs/phase0"
 
 export HF_HUB_OFFLINE=1
 export TRANSFORMERS_OFFLINE=1
+export USE_HUB_KERNELS=0
 
 bash "$REPO_DIR/scripts/run_phase0.sh" --mode gpu
