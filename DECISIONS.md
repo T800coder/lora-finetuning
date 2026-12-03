@@ -1,6 +1,6 @@
 # Project Decisions & Specification Baseline
 
-Status: **Phase 0 (Feasibility & Verification)**
+Status: **Phase 1 & Phase 2A (Data Splits, Metrics, Classical Baseline)**
 Owner: Ishitva Yadav
 Source brief: `/Users/ishitvayadav/Downloads/lora_finetuning_design.md`
 
@@ -42,18 +42,18 @@ Source brief: `/Users/ishitvayadav/Downloads/lora_finetuning_design.md`
 
 | # | Decision | Locked Choice |
 |---|---|---|
-| B1 | Base-model shortlist (Phase 0) | `Qwen/Qwen3-1.7B-Base` (Apache 2.0), `Qwen/Qwen3-4B-Base` (Apache 2.0), `meta-llama/Llama-3.2-1B` (gated), `meta-llama/Llama-3.2-3B` (gated), `google/gemma-3-1b-pt` (gated). Final model chosen after Phase 0 fertility, VRAM, and smoke measurements. |
+| B1 | Primary base model | **`meta-llama/Llama-3.2-3B`** (locked after Phase 0: `2.56×` `hi/en` fertility vs `4.33×` for Qwen3, `8.301 GiB` bf16 / `5.785 GiB` 4-bit QLoRA peak VRAM, already staged on Prajna). |
 | B2 | PEFT Method | **LoRA sweep + QLoRA** (4-bit NF4) on the best LoRA configuration |
 | B3 | Controlled variables | **Rank (`r`)** and **training language** (`hi-IN`, `en-US`, bilingual) |
 | B4 | Encoder baseline | **Multilingual encoder** (`FacebookAI/xlm-roberta-base` / `google/muril-base-cased`) with joint intent + token-level slot heads |
-| B5 | Large-model comparison | Local open **4-bit `Qwen/Qwen3-8B`**; commercial API comparison deferred until Phase 0 yields measured cost/throughput estimates |
+| B5 | Large-model comparison | Local open **4-bit `Qwen/Qwen3-8B`** (`$0` cost); commercial API comparison dropped to keep total spend at `$0`. |
 
 ### C. Compute, Budget, and Seeds
 
 | # | Decision | Locked Choice |
 |---|---|---|
-| C1 | Compute | **Prajna cluster** (`ssh prajna`, `24b0400@prajna.iitb.ac.in`, Prof. Aditya Desai approved; SLURM partition `dgx`, offline compute nodes) |
-| C2 | Budget | **$0** until Phase 0 cost estimate is available |
+| C1 | Compute | **Prajna cluster** (`ssh prajna`, `24b0400@prajna.iitb.ac.in`, Prof. Aditya Desai approved; `l40` / `dgx` / `a40` partitions, offline compute nodes) |
+| C2 | Budget | **$0** (locked free-only; all baselines and comparisons run locally on Prajna) |
 | C3 | Schedule | Gated by Phases P0–P5 |
 | C4 | Seeds | **3 seeds** for hyperparameter sweeps; **5 seeds** for final reported table rows |
 
@@ -61,7 +61,7 @@ Source brief: `/Users/ishitvayadav/Downloads/lora_finetuning_design.md`
 
 | # | Decision | Locked Choice |
 |---|---|---|
-| D1 | Headline metric | **Exact Match** (joint intent + exact slot match). Supporting diagnostics: Intent Accuracy, Slot Micro-F1, JSON Validity Rate |
+| D1 | Headline metric | **Exact Match** (intent exact + slot multiset exact). Supporting diagnostics: Strict Ordered Exact Match, Intent Accuracy, Slot Micro-F1, JSON Validity Rate. Report both Full Test and Dedup Unseen Test (`not in_train_exact`). |
 | D2 | Cost and latency | Measured per **1,000 examples** on the same Prajna GPU |
 | D3 | Robustness check | Hand-labelled contamination-guard test set (A5) |
 | D4 | Data-efficiency curve | Varying training fraction (e.g. 1%, 10%, 100%) for **LoRA and encoder baselines only** |
@@ -75,12 +75,28 @@ Source brief: `/Users/ishitvayadav/Downloads/lora_finetuning_design.md`
 
 ---
 
-## Phase 0 Findings & Open Questions
+## Phase 0 Findings (Verified on Prajna — SLURM Job `422347`)
+
+- **Compute & Environment:** `cn40-l40.prajna.iitb.ac.in` (`NVIDIA L40S`, 44.4 GiB), repo commit `67503d0`, `pytest` **16/16 passed**.
+- **Pinned Prajna versions:** `python 3.11.15`, `torch 2.14.1+cu126`, `transformers 5.25.1`, `peft 0.22.0`, `bitsandbytes 0.50.2`, `accelerate 1.16.0`, `scikit-learn 1.9.1`, `huggingface_hub 2.5.0`.
+- **Dataset hash (`hi-IN` + `en-US`):** `71828eca078debdbdfbc2a3ca093c432114d04b30ff235fb20e2bcf824deb0dd`
 
 1. **JSON slot representation (`A3`) — RESOLVED (`pairs`)**:
    Verified on Amazon MASSIVE 1.1 (`tarball_sha256=4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577`, `alignment_mismatch=0` on all 16,521 rows per locale):
    - **`hi-IN`**: `533 / 16,521` rows (`3.226%` overall, `4.8%` of slotted rows; `374` train / `72` dev / `87` test) contain repeated slot types (`527` with distinct values, led by `currency_name`, `place_name`, `time`, `date`, `event_name`).
    - **`en-US`**: `505 / 16,521` rows (`3.057%` overall, `4.539%` of slotted rows; `361` train / `67` dev / `77` test) contain repeated slot types (`500` with distinct values).
    - **Decision**: Adopt ordered list-of-pairs `{"intent": "...", "slots": [["slot_type", "value"], ...]}` rather than flat `dict` (which would silently drop ~3.2% of utterances).
-2. **Base model selection (`B1`) — PENDING PRAJNA GPU PROBE**: Compare tokenizer fertility (`tokens/utt` and `tokens/word` on `hi-IN` vs `en-US`), bf16/4-bit VRAM footprint, and 1-step smoke run across the 5 shortlisted models on 1 Prajna GPU.
-3. **Commercial API scope (`B5` / `C2`) — PENDING PRAJNA GPU PROBE**: Decide whether to include an API row once Phase 0 measures local throughput and estimates token count per 1,000 examples.
+2. **Base model selection (`B1`) — RESOLVED (`meta-llama/Llama-3.2-3B`)**:
+   Measured across all `2,033` parallel `dev` examples (`LoRA r=16, alpha=32`, `batch_size=4`):
+
+   | Model | Status | `hi` tok/utt (max SFT) | `en` tok/utt (max SFT) | `hi/en` ratio | bf16 Peak VRAM (GiB) | 4-bit Peak VRAM (GiB) | bf16 Smoke Loss | 4-bit Smoke Loss |
+   |---|---|---:|---:|---:|---:|---:|---:|---:|
+   | `Qwen/Qwen3-1.7B-Base` | `ok` | 32.085 (187) | 7.405 (92) | 4.33× | 5.695 | 4.952 | 1.0563 | 1.1532 |
+   | `Qwen/Qwen3-4B-Base` | `ok` | 32.085 (187) | 7.405 (92) | 4.33× | 11.692 | 8.584 | 1.0391 | 1.1600 |
+   | `meta-llama/Llama-3.2-1B` | `ok` | 18.949 (129) | 7.403 (93) | 2.56× | 3.620 | 3.104 | 1.7274 | 1.7954 |
+   | `meta-llama/Llama-3.2-3B` | `ok` | 18.949 (129) | 7.403 (93) | 2.56× | 8.301 | 5.785 | 1.5962 | 1.6183 |
+   | `google/gemma-3-1b-pt` | `blocked_load_error` | — | — | — | — | — | — | — |
+
+   - **Decision**: Select `meta-llama/Llama-3.2-3B` as the primary base model (`2.56×` Hindi fertility cuts Hindi sequence length by 41% vs Qwen3's `4.33×` and fits comfortably in `8.30 GiB` bf16 / `5.79 GiB` QLoRA on 1 L40S).
+3. **Commercial API scope (`B5` / `C2`) — RESOLVED (`$0` / Local Open Only)**:
+   No commercial API calls; keep total budget at `$0` and use local 4-bit `Qwen/Qwen3-8B` for the larger-model comparison.
