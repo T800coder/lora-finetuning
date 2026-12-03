@@ -18,12 +18,12 @@ dist/
 .ruff_cache/
 
 # Downloaded datasets, model checkpoints, and run artifacts
-data/raw/
-data/processed/
-models/
-checkpoints/
-outputs/
-runs/
+/data/raw/
+/data/processed/
+/models/
+/checkpoints/
+/outputs/
+/runs/
 *.tar.gz
 *.tgz
 *.pt
