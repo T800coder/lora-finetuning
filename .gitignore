@@ -1,0 +1,40 @@
+# Secrets and environment
+.env
+.env.*
+!.env.example
+
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Downloaded datasets, model checkpoints, and run artifacts
+data/raw/
+data/processed/
+models/
+checkpoints/
+outputs/
+runs/
+*.tar.gz
+*.tgz
+*.pt
+*.pth
+*.bin
+*.safetensors
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
+*.log
+*.err
+*.out
