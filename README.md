@@ -35,13 +35,30 @@ All final rows report **mean ± std over 5 seeds (`42–46`)**, except `Llama-3.
 4. **Encoders & classical win on serving latency at full data:** With all `11,514` labels, `XLM-R-base` achieves `94%` of LoRA's Hindi Exact Match (`63.50%`) at **`177×` lower latency** (`133.4 ms/1k`).
 5. **Why `hi-IN` trails `en-US` by `7.63` points (`66.70%` vs `74.33%`):** Hand-reading 60 Hindi test mistakes ([`docs/ERROR_ANALYSIS.md`](docs/ERROR_ANALYSIS.md)) shows **`23.3%`** are postposition/modifier span differences (`भारत` vs `भारत में`, `तीन बजे` vs `तीन`) and **`15.0%`** are crowd-translation/gold-label noise in MASSIVE `hi-IN`.
 
+### Contamination-Guard Evaluation (`Decision A5`, `n = 61` Fresh Native Hindi)
+
+Scored on **61 brand-new native-Hindi utterances** across all **60 intents** ([`data/hand_labelled/hi_IN_fresh.jsonl`](data/hand_labelled/hi_IN_fresh.jsonl), zero overlap with MASSIVE, SLURM Job `427269`):
+
+| Run | EM | Intent Acc | Slot F1 | Latency `ms/1k` |
+|---|---:|---:|---:|---:|
+| **`Llama-3.2-3B` LoRA `r=16` (`hi-IN`, seed 42)** | **60.66%** | **91.80%** | **79.31%** | 50,131.4 (GPU) |
+| `Llama-3.2-3B` LoRA `r=16` (`hi+en`, seed 42) | 57.38% | 90.16% | 76.84% | 52,707.4 (GPU) |
+| `Llama-3.2-3B` 4-bit QLoRA `r=16` (`hi-IN`, seed 42) | 55.74% | 91.80% | 76.47% | 69,010.0 (GPU) |
+| `XLM-R-base` (5 seeds) | 49.18 ± 3.84% | 87.54 ± 1.87% | 67.79 ± 4.10% | **157.2 (GPU)** |
+| `Classical TF-IDF + SGD` (5 seeds) | 28.20 ± 0.73% | 75.08 ± 0.73% | 55.26 ± 2.18% | **295.6 (CPU)** |
+| `Llama-3.2-3B` 8-shot (5 seeds) | 21.31 ± 4.18% | 75.74 ± 2.14% | 14.05 ± 3.80% | 110,239.7 (GPU) |
+| `Qwen/Qwen3-8B` 4-bit 8-shot (5 seeds) | 18.36 ± 4.69% | 85.25 ± 3.67% | 16.49 ± 3.44% | 403,969.5 (GPU) |
+| `Llama-3.2-3B` 0-shot | 0.00% | 52.46% | 0.00% | 104,605.8 (GPU) |
+
+On unseen native Hindi with realistic modern/code-switched entities (`Swiggy`, `Uber`, `Blinding Lights`, `NVIDIA`, `वंदे भारत`), LoRA reaches **91.80%** intent accuracy (ruling out benchmark memorization) and widens its Exact-Match lead over `XLM-R-base` from `+3.20 pp` on MASSIVE to **`+11.48 pp`** (`60.66%` vs `49.18%`).
+
 ---
 
 ## Repository Layout
 
 ```
 configs/                      Experiment YAML configs (phase0.yaml)
-data/hand_labelled/           Protocol & placeholder for optional A5 hand-labelled set
+data/hand_labelled/           Decision A5 fresh native-Hindi set (`hi_IN_fresh.jsonl`) + cheatsheet/CSV kit
 docs/
   RESULTS.md                  Complete tables, ablations, data-efficiency curve, resume lines
   ERROR_ANALYSIS.md           R8 hand-categorised Hindi error analysis (60 sampled errors)
@@ -57,9 +74,11 @@ scripts/
   prajna_phase3_final_lora.slurm   Phase 3 5-seed final bf16 LoRA + D4 1%/10%
   prajna_phase3_final_qlora.slurm  Phase 3 5-seed final 4-bit QLoRA
   prajna_phase4_postprocess.slurm  Phase 4 table aggregation & error sampling
+  prajna_phase4_fresh_eval.slurm   Phase 4 Decision A5 contamination-guard evaluation
 src/lora_ft/
   data/massive.py             Direct Amazon MASSIVE 1.1 downloader + inspection
   data/splits.py              Deterministic canonical splits + SHA-256 manifest + D4 subsets
+  data/hand_labelled.py       Decision A5 cheatsheet, UTF-8-BOM CSV kit & validator
   models/lora_layer.py        Hand-written PyTorch LoRALinear + merge/unmerge + injection (R6)
   baselines/classical.py      Phase 2A TF-IDF + SGD intent & BIO slot baseline (R1)
   baselines/prompting.py      Phase 2B 0-shot / k-shot prompting + timing harness (R2, B5)
@@ -67,9 +86,10 @@ src/lora_ft/
   training/lora_sft.py        Phase 3 LoRA / QLoRA SFT trainer (prompt masking, grad accum)
   eval/metrics.py             Strict JSON parser, Exact Match, Unseen EM, Slot Micro-F1
   eval/report.py              Results table aggregator & R8 error sampler
+  eval/fresh_eval.py          Decision A5 fresh-set evaluator across all model families
   phase0/probe.py             Tokenizer fertility & VRAM probes
   manifest.py                 Reproducibility manifest writer (git commit, data SHA-256, env, R7)
-tests/                        32 unit & PEFT-parity tests (R6)
+tests/                        38 unit & PEFT-parity tests (R6)
 ```
 
 ---
@@ -82,7 +102,7 @@ tests/                        32 unit & PEFT-parity tests (R6)
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
-pytest          # runs 32 unit tests including LoRALinear parity vs PEFT (R6)
+pytest          # runs 38 unit tests including LoRALinear parity vs PEFT (R6)
 ruff check src tests
 mypy src
 ```

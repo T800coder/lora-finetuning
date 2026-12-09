@@ -1,6 +1,6 @@
 # Project Decisions & Specification Baseline
 
-Status: **Phase 0–5 Complete (Pre-Release)**
+Status: **Phase 0–5 & Decision A5 Complete (Published on GitHub)**
 Owner: Ishitva Yadav
 Source brief: `/Users/ishitvayadav/Downloads/lora_finetuning_design.md`
 
@@ -108,8 +108,6 @@ Source brief: `/Users/ishitvayadav/Downloads/lora_finetuning_design.md`
 - **Phase 1 (Data Splits):** Canonical splits and `1%` (`115`) / `10%` (`1,151`) stratified subsets frozen under `data/processed/massive-1.1/` (`combined_sha256: 374ca4485055a09d675f9e1db7e2ce3d6063d40b42486a9d0d5a9700980a20ad`).
 - **Phase 2 (Baselines, SLURM Jobs `426254`, `426392`, `426255` + CPU Classical):** Completed Classical TF-IDF+SGD (`hi-IN` & `en-US`), `Llama-3.2-3B` 0-shot and 8-shot, `Qwen/Qwen3-8B` 4-bit 8-shot, `XLM-R-base` (`100%`, `10%`, `1%`), and `MuRIL-base-cased`.
 - **Phase 3 (Fine-Tuning, SLURM Jobs `426256`, `426401`, `426402`):** 3-seed `dev` rank sweep (`r ∈ {4, 8, 16, 32}`) selected **`r = 16`** (`66.72%` dev EM, `0.7511%` trainable params). Completed 5-seed final `bf16` LoRA (`hi-IN`, `en-US`, bilingual `hi+en`, `D4` `1%` & `10%`) and 4-bit NF4 QLoRA (`hi-IN`, `en-US`). Best seed-42 adapters staged on Prajna under `~/lora-finetuning/runs/phase3/final_*/adapter_seed42/`.
-- **Phase 4–5 (Evaluation, R8 Error Analysis, Docs):** Generated [`docs/RESULTS.md`](docs/RESULTS.md), hand-categorised `60` `hi-IN` test errors in [`docs/error_analysis_hi.jsonl`](docs/error_analysis_hi.jsonl) / [`docs/ERROR_ANALYSIS.md`](docs/ERROR_ANALYSIS.md), wrote [`docs/DEFENCE_NOTES.md`](docs/DEFENCE_NOTES.md), and finalized [`README.md`](README.md).
-- **Remaining Optional Release Actions:**
-  1. Optional **A5** hand-labelled Hindi contamination-guard evaluation set (`100–200` fresh utterances created by user).
-  2. Public **GitHub** push (`git push`) once user confirms repository name/remote.
-  3. **Hugging Face** adapter upload (`final_lora_r16_bilingual/adapter_seed42` & `final_lora_r16_hi/adapter_seed42` on Prajna) with Llama 3.2 Community License attribution.
+- **Phase 4–5 & Decision A5 (Evaluation, R8 Error Analysis, Docs, Contamination Guard):** Generated [`docs/RESULTS.md`](docs/RESULTS.md), hand-categorised `60` `hi-IN` test errors in [`docs/error_analysis_hi.jsonl`](docs/error_analysis_hi.jsonl) / [`docs/ERROR_ANALYSIS.md`](docs/ERROR_ANALYSIS.md), wrote [`docs/DEFENCE_NOTES.md`](docs/DEFENCE_NOTES.md), created and validated `61` fresh native-Hindi utterances covering all `60` intents in [`data/hand_labelled/hi_IN_fresh.jsonl`](data/hand_labelled/hi_IN_fresh.jsonl) (`sha256: 7f7b31755791ef52ccbcd94119326885d8c427485d9fa21e7186ba5408096074`), evaluated all 8 baselines/adapters via SLURM Job `427269`, and published the repository at `https://github.com/T800coder/lora-finetuning`.
+- **Remaining Optional Release Action:**
+  - **Hugging Face** adapter upload (`final_lora_r16_bilingual/adapter_seed42` & `final_lora_r16_hi/adapter_seed42` on Prajna) with Llama 3.2 Community License attribution (if desired).
