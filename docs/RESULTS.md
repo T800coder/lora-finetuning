@@ -11,7 +11,7 @@ All numbers in this document are verified directly from saved run files under `r
 | Regime | Best Choice (Measured) | Why It Wins Here |
 |---|---|---|
 | **Maximum Hindi Accuracy or Scarce Data (`1%`–`10%` labels / `115`–`1,151` rows)** | **LoRA `r=16` (`meta-llama/Llama-3.2-3B`, bilingual `hi+en`)** | Beats `XLM-R-base` by **+3.83 EM** on full `hi-IN` (`67.33%` vs `63.50%`), beats `100%`-data Classical TF-IDF+SGD using only **`10%` of training data** (`53.72%` vs `49.58%`), and beats 4-bit `Qwen3-8B` 8-shot by **+49.03 EM** while running **`10.5×` faster** (`23.6 s/1k` vs `247.1 s/1k`). |
-| **Memory-Constrained GPU Training (`< 6 GiB` VRAM)** | **4-bit NF4 QLoRA `r=16` (`Llama-3.2-3B`)** | Cuts Hindi training peak VRAM by **2.16 GiB** (`5.71 GiB` vs `7.87 GiB`) for only **−0.41 EM** on `hi-IN` (`66.29%` vs `66.70%`), at the cost of **`1.49×` slower inference** (`35.4 s/1k` vs `23.8 s/1k`) due to on-the-fly 4-bit dequantisation. |
+| **Memory-Constrained GPU Training (`< 6 GiB` VRAM)** | **4-bit NF4 QLoRA `r=16` (`Llama-3.2-3B`)** | Cuts Hindi training peak VRAM by **2.16 GiB** (`5.71 GiB` vs `7.87 GiB`) for only **−0.41 EM** on `hi-IN` (`66.29%` vs `66.70%`), at the cost of **`1.49×` slower inference** (`35.4 s/1k` vs `23.8 s/1k`) due to on-the-fly 4-bit dequantisation. Evaluation at batch size `64` still peaked at `8.45 GiB`, so the under-6-GiB figure is for training only. |
 | **Latency-Critical / Low-VRAM Production Serving (`100%` labelled data)** | **Fine-tuned `FacebookAI/xlm-roberta-base`** | Delivers **`94%`–`95%` of LoRA's Exact Match** (`63.50%` vs `67.33%` `hi-IN`; `70.78%` vs `74.33%` `en-US`) at **`177×` lower latency** (`133.4 ms/1k` vs `23,558.8 ms/1k`) and **`4.29 GiB` VRAM**, when full `11.5k` training labels are available. Fails catastrophically at `1%` data (`2.17%` EM). |
 | **Zero-GPU / Sub-Second Prototyping** | **Classical TF-IDF + SGD** | Trains in **`2.9 s`** on CPU, serves at **`62.8 ms/1k`** (`15,933 ex/s`), and reaches `49.58%` `hi-IN` EM—making it **`2.7×` better** than 8-shot `Qwen3-8B` (`18.30%`) at negligible compute cost. |
 | **Zero-Shot / Few-Shot Prompting (Even `Qwen3-8B`)** | **Avoid for strict 60-intent / 55-slot schemas** | Zero-shot `Llama-3.2-3B` scores `0.20%` `hi-IN` EM; 8-shot reaches `17.10%`; even 4-bit `Qwen3-8B` 8-shot only reaches `18.30%` EM while consuming `14.52 GiB` VRAM and `247.1 s/1k`. |
@@ -56,7 +56,7 @@ All final rows report **mean ± std over 5 seeds (`42–46`)**, except `Llama-3.
 | `MuRIL-base-cased` (`lr=5e-5`, 8 ep)* | `hi-IN` | 26.05 ± 2.07% | 25.44 ± 1.93% | 76.58 ± 2.52% | 18.99 ± 5.18% | 100.00% | 127.9 (GPU) | 3.67 GiB | — |
 | `Qwen/Qwen3-8B` 4-bit 8-shot | `hi-IN` prompts | 18.30 ± 1.96% | 17.37 ± 1.86% | 67.35 ± 1.10% | 15.89 ± 2.08% | 99.74% | 247,115.8 (GPU) | 14.52 GiB | — |
 | `Llama-3.2-3B` `bf16` 8-shot | `hi-IN` prompts | 17.10 ± 2.03% | 16.26 ± 1.98% | 57.38 ± 1.60% | 13.32 ± 2.97% | 99.28% | 78,767.8 (GPU) | 10.81 GiB | — |
-| `Llama-3.2-3B` `bf16` 0-shot | — | 0.20 ± 0.00% | 0.11 ± 0.00% | 37.76 ± 0.00% | 0.44 ± 0.00% | 78.35% | 54,536.6 (GPU) | 11.44 GiB | — |
+| `Llama-3.2-3B` `bf16` 0-shot (1 run) | — | 0.20% | 0.11% | 37.76% | 0.44% | 78.35% | 54,536.6 (GPU) | 11.44 GiB | — |
 
 *\*Diagnostic note on `MuRIL-base-cased`:* Under the shared encoder LR grid (`{2e-5, 3e-5, 5e-5}` for 8 epochs), `MuRIL` produced `0.00%` Slot Micro-F1 at `2e-5` and `3e-5` on `dev`, only beginning to fit the randomly initialized BIO token classification head at `5e-5` (`21.50%` dev Slot F1, `18.99%` test Slot F1). We report it honestly as measured without post-hoc tuning; improving `MuRIL` would require a higher head learning rate or longer schedule.
 
@@ -71,7 +71,7 @@ All final rows report **mean ± std over 5 seeds (`42–46`)**, except `Llama-3.
 | `Classical TF-IDF + SGD` (`alpha=1e-5`) | `en-US` | 54.16 ± 1.38% | 53.97 ± 1.38% | 84.80 ± 0.19% | 61.72 ± 2.06% | 100.00% | **73.0 (CPU)** | CPU | **2.7 s** |
 | `Qwen/Qwen3-8B` 4-bit 8-shot | `en-US` prompts | 20.81 ± 2.34% | 20.69 ± 2.35% | 74.18 ± 0.69% | 19.84 ± 2.26% | 99.93% | 173,686.3 (GPU) | 12.64 GiB | — |
 | `Llama-3.2-3B` `bf16` 8-shot | `en-US` prompts | 18.68 ± 1.84% | 18.56 ± 1.86% | 62.47 ± 1.10% | 16.70 ± 4.23% | 99.67% | 56,715.0 (GPU) | 9.45 GiB | — |
-| `Llama-3.2-3B` `bf16` 0-shot | — | 0.87 ± 0.00% | 0.81 ± 0.00% | 42.54 ± 0.00% | 3.05 ± 0.00% | 78.65% | 51,830.1 (GPU) | 9.90 GiB | — |
+| `Llama-3.2-3B` `bf16` 0-shot (1 run) | — | 0.87% | 0.81% | 42.54% | 3.05% | 78.65% | 51,830.1 (GPU) | 9.90 GiB | — |
 
 ---
 
@@ -81,14 +81,14 @@ All final rows report **mean ± std over 5 seeds (`42–46`)**, except `Llama-3.
 
 All sweeps adapt all 7 linear projections per Transformer layer (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`) with `lora_alpha = 2 * r`, `lr = 2e-4`, `3` epochs, `batch_size = 4`, `grad_accum = 4` (effective batch `16`).
 
-| Rank `r` (`alpha`) | Trainable Params | Share of `3.21B` Base | `dev` EM | `dev` Intent Acc | `dev` Slot F1 | Train Peak VRAM | Mean Train Time |
+| Rank `r` (`alpha`) | Trainable Params | Share of Total (Base + Adapter) | `dev` EM | `dev` Intent Acc | `dev` Slot F1 | Train Peak VRAM | Mean Train Time |
 |---:|---:|---:|---:|---:|---:|---:|---:|
 | `r = 4` (`8`) | 6,078,464 | 0.1888% | 65.29 ± 0.10% | 87.80 ± 0.61% | 74.90 ± 0.34% | 7.661 GiB | 1,008.0 s |
 | `r = 8` (`16`) | 12,156,928 | 0.3770% | 66.19 ± 0.45% | 88.42 ± 0.52% | 75.32 ± 0.36% | 7.724 GiB | 1,004.9 s |
 | **`r = 16` (`32`)** | **24,313,856** | **0.7511%** | **66.72 ± 0.44%** | **88.51 ± 0.22%** | **76.00 ± 0.44%** | 7.863 GiB | 971.8 s |
 | `r = 32` (`64`) | 48,627,712 | 1.4910% | 66.13 ± 0.19% | 88.23 ± 0.19% | 75.75 ± 0.48% | 8.144 GiB | 868.0 s |
 
-**Finding:** `dev` Exact Match follows a clean inverted-U curve peaking at **`r = 16` (`0.7511%` trainable parameters)**: moving `4 -> 8 -> 16` gains `+1.43 EM`, while doubling capacity to `r = 32` (`48.6M` params) drops `-0.59 EM` due to mild overfitting at the fixed `2e-4` learning rate.
+**Finding:** `dev` Exact Match rises from `r = 4` to a peak at **`r = 16` (`0.7511%` trainable parameters)**: moving `4 -> 8 -> 16` gains `+1.43 EM`, and `r = 32` (`48.6M` params) is `-0.59 EM` lower. With 3 seeds the standard error of the `r = 8` vs `r = 16` difference is about `0.36 pp`, so `r = 8`, `16` and `32` are not clearly separated; only `r = 4` is clearly worse. `r = 16` was chosen as the highest mean on `dev`. The `r = 32` dip may be mild overfitting at the fixed `2e-4` learning rate, but this was not tested.
 
 ### 4.2 Training Language & Cross-Lingual Transfer (`r = 16`, 3-Seed `dev` & 5-Seed `test`)
 
@@ -96,7 +96,7 @@ All sweeps adapt all 7 linear projections per Transformer layer (`q_proj`, `k_pr
 |---|---|---:|---:|---|
 | `hi-IN` (`11,514` rows) | `hi-IN` | 66.72 ± 0.44% | 66.70 ± 0.31% | Strong monolingual baseline |
 | `en-US` (`11,514` rows) | `en-US` | 74.09 ± 0.39% | **74.33 ± 0.11%** | Clean English ceiling (`+7.63` vs `hi-IN`) |
-| `en-US` (`11,514` rows) | `hi-IN` (**0-shot transfer**) | **51.45 ± 0.39%** | — *(dev only)* | Beats `100%`-data Hindi classical baseline (`49.58%` test) & 8-shot `Qwen3-8B` (`18.30%`) without seeing a single Hindi label |
+| `en-US` (`11,514` rows) | `hi-IN` (**0-shot transfer**) | **51.45 ± 0.39%** | — *(dev only)* | Above the `100%`-data Hindi classical baseline (`49.58%`) & 8-shot `Qwen3-8B` (`18.30%`) without a single Hindi label (note: this is a `dev` number and the comparison points are `test` numbers) |
 | **`hi-IN + en-US` (`23,028` rows)** | `hi-IN` | **67.06 ± 0.42%** | **67.33 ± 0.27%** | **+0.63 EM** gain on Hindi test without hurting English (`74.28%` vs `74.33%`) |
 
 ---
@@ -112,7 +112,7 @@ All sweeps adapt all 7 linear projections per Transformer layer (`q_proj`, `k_pr
 | **`hi-IN` Train Time (3 epochs)** | 801.5 s | 1,183.9 s | **1.48× slower** |
 | **`hi-IN` Test Latency (`ms/1k`)** | 23,802.4 ms | 35,445.2 ms | **1.49× slower** |
 
-**Finding:** Double-quantised 4-bit NF4 QLoRA preserves over `99%` of bf16 Exact Match (`-0.25` to `-0.41 pp`) and drops training memory under `6 GiB`, making 3B fine-tuning feasible on 8 GiB consumer GPUs, while trading `~1.48×` longer training and inference time when adapters are left unmerged on top of 4-bit weights.
+**Finding:** Double-quantised 4-bit NF4 QLoRA preserves over `99%` of bf16 Exact Match (`-0.25` to `-0.41 pp`) and drops training peak memory under `6 GiB` (evaluation at batch size `64` peaked at `8.45 GiB`; smaller-GPU runs were not measured), while trading `~1.48×` longer training and inference time when adapters are left unmerged on top of 4-bit weights.
 
 ---
 
@@ -132,7 +132,7 @@ Both `train_1pct` (`115` rows) and `train_10pct` (`1,151` rows) are stratified s
 
 ## 7. Decision A5: Fresh Hand-Labelled Hindi Contamination-Guard Evaluation (`n = 61`, All `60` Intents)
 
-To guard against potential pretraining memorisation of public Amazon MASSIVE 1.1 test utterances, all methods were evaluated on **61 brand-new native-Hindi utterances** (`data/hand_labelled/hi_IN_fresh.jsonl`, `sha256: 7f7b31755791ef52ccbcd94119326885d8c427485d9fa21e7186ba5408096074`, **zero string overlap** with MASSIVE `train`/`dev`/`test`, covering all `60` MASSIVE intents, `48` with slots and `11` with repeated slot types) authored and reviewed by Ishitva Yadav. GPU scoring ran on Prajna `cn41-l40` (SLURM Job `427269`, `00:26:55`, `COMPLETED 0:0`).
+To guard against potential pretraining memorisation of public Amazon MASSIVE 1.1 test utterances, all methods were evaluated on **61 native-Hindi utterances written for this project** (`data/hand_labelled/hi_IN_fresh.jsonl`, `sha256: 7f7b31755791ef52ccbcd94119326885d8c427485d9fa21e7186ba5408096074`, covering all `60` MASSIVE intents, `48` with slots and `11` with repeated slot types) authored and reviewed by Ishitva Yadav. No utterance matches MASSIVE as an exact string, but all 61 end in punctuation (MASSIVE utterances almost never do) and the overlap check only normalised case and whitespace. Once trailing punctuation is removed, **4 of 61 match a MASSIVE utterance**: `fresh_037` (train `4805`), `fresh_051` (train `3042`), `fresh_069` (test `3030`) and `fresh_075` (train `4639`). The other 57 have no match even after that normalisation. GPU scoring ran on Prajna `cn41-l40` (SLURM Job `427269`, `00:26:55`, `COMPLETED 0:0`).
 
 | Run | Method | Model | Seeds | EM | Intent Acc | Slot F1 | JSON Valid | Latency `ms/1k` (HW) |
 |---|---|---|---:|---:|---:|---:|---:|---:|
@@ -146,8 +146,10 @@ To guard against potential pretraining memorisation of public Amazon MASSIVE 1.1
 | `llama32_3b_zeroshot` | `bf16_0shot` | `meta-llama/Llama-3.2-3B` | 1 | 0.00% | 52.46% | 0.00% | 86.89% | 104,605.8 (GPU) |
 
 **Findings:**
-1. **No pretraining contamination:** On completely unseen user-written Hindi, fine-tuned `Llama-3.2-3B` (`lora_r16_hi_seed42`) achieves *higher* Intent Accuracy (**91.80%** vs `88.40%` on MASSIVE) and *higher* Slot Micro-F1 (**79.31%** vs `75.40%`), confirming genuine task generalization rather than memorization.
-2. **Realistic code-switching & modern Indian entities widen LoRA's lead over baselines:** Natural utterances containing real-world entities (`Swiggy`, `Uber`, `Blinding Lights`, `NVIDIA`, `वंदे भारत`) cause Classical TF-IDF+SGD to drop **−21.38 pp** (`49.58% -> 28.20%` EM) and `XLM-R-base` to drop **−14.32 pp** (`63.50% -> 49.18%` EM), while `Llama-3.2-3B` LoRA drops only **−6.04 pp** (`66.70% -> 60.66%` EM)—widening LoRA's advantage over `XLM-R-base` from `+3.20 pp` on MASSIVE to **`+11.48 pp`** (`60.66%` vs `49.18%`) on fresh out-of-distribution inputs.
+**How to read these numbers:** `n = 61`, so one utterance is `1.64 pp`. 95% Wilson intervals: `60.66%` EM (`37 / 61`) is `48.1%`–`71.9%`; `91.80%` intent accuracy (`56 / 61`) is `82.2%`–`96.4%`; `49.18%` (`30 / 61`) is `37.1%`–`61.4%`. The LoRA and QLoRA rows are one seed (42), unlike requirement R4; the other rows are 5-seed means. Adapters were decoded at batch size `8` here versus `64` on MASSIVE, so latencies are not comparable across the two tables.
+
+1. **No sign that the MASSIVE score is inflated by memorisation:** On user-written Hindi, the Hindi-only adapter (`lora_r16_hi_seed42`) keeps **91.80%** intent accuracy (`56 / 61`) and **79.31%** Slot Micro-F1, while Exact Match falls from `66.85%` (same seed-42 checkpoint on MASSIVE test, see `ERROR_ANALYSIS.md`) to `60.66%`. That is consistent with genuine task learning rather than memorisation, but with 61 utterances and one seed it cannot rule contamination out, and the fresh set differs from MASSIVE in other ways (one utterance per intent, terminal punctuation, a single author).
+2. **Realistic code-switching & modern Indian entities widen LoRA's lead over baselines:** Natural utterances containing real-world entities (`Swiggy`, `Uber`, `Blinding Lights`, `NVIDIA`, `वंदे भारत`) cause Classical TF-IDF+SGD to drop **−21.38 pp** (`49.58% -> 28.20%` EM) and `XLM-R-base` to drop **−14.32 pp** (`63.50% -> 49.18%` EM), while the seed-42 Hindi-only LoRA drops **−6.19 pp** (`66.85% -> 60.66%` EM; `−6.04 pp` if measured from the 5-seed mean `66.70%`). LoRA's lead over `XLM-R-base` goes from `+3.20 pp` on MASSIVE to **`+11.48 pp`** (`60.66%` vs `49.18%`, about 7 utterances). The direction is consistent across both EM and Slot F1, but the size is uncertain at `n = 61` with a single LoRA seed. Only `10 / 61` utterances contain English-script words, so this is mostly a test of natural Hindi phrasing rather than heavy code-switching. Note that the bilingual adapter, the best model on MASSIVE, scores `57.38%` here, 2 utterances below the Hindi-only adapter.
 
 ---
 
@@ -155,12 +157,12 @@ To guard against potential pretraining memorisation of public Amazon MASSIVE 1.1
 
 - **Compute Node:** IIT Bombay Prajna `l40` partition (`NVIDIA L40S`, 44.4 GiB VRAM)
 - **Software Versions (pinned in manifests):** `python 3.11.15`, `torch 2.14.1+cu126`, `transformers 5.25.1`, `peft 0.22.0`, `bitsandbytes 0.50.2`, `accelerate 1.16.0`, `scikit-learn 1.9.1`, `huggingface_hub 2.5.0`.
-- **R6 Hand-Written LoRA Parity:** `LoRALinear` (`src/lora_ft/models/lora_layer.py`) passed `pytest` parity against `peft.LoraModel` within `atol=1e-5` on forward outputs, gradients, and `merge()`/`unmerge()`.
+- **R6 Hand-Written LoRA Parity:** `LoRALinear` (`src/lora_ft/models/lora_layer.py`) passed `pytest` parity against `peft` on forward outputs, input and adapter gradients, and outputs after one `AdamW` step (`atol` `1e-6` to `1e-5`); `merge()`/`unmerge()` are tested against the layer's own unmerged output. All training runs reported here used `peft`; `LoRALinear` is a verified reference implementation, not the layer used in the experiments.
 
 ---
 
 ## 9. Verified Resume Lines (Strict R9)
 
-- Fine-tuned `Llama-3.2-3B` (`0.75%` trainable parameters, `r=16`) with bilingual LoRA for Hindi-English JSON intent and slot extraction on Amazon MASSIVE 1.1, reaching **67.33 ± 0.27%** Hindi Exact Match (**74.28%** English) vs. **0.20%** zero-shot, **17.10%** 8-shot, **49.58%** TF-IDF+SGD, and **63.50%** `XLM-R-base` over 5 seeds, and **60.66%** EM (**91.80%** intent accuracy) on a fresh **61-utterance** native-Hindi contamination-guard set (vs. **49.18%** `XLM-R` and **28.20%** TF-IDF).
-- Measured accuracy, VRAM, and latency per 1,000 examples across **21 MASSIVE runs** (`TF-IDF`, `0/8-shot`, `Qwen3-8B`, `XLM-R`, `MuRIL`, `LoRA`, `QLoRA`) plus **8 contamination-guard runs**, showing that LoRA dominates below `~1.1k` labels (**+15.06 EM** over `XLM-R` at `10%` data) and out-of-distribution (**+11.48 EM** over `XLM-R` on fresh code-switched Hindi), while 4-bit QLoRA saves **2.16 GiB** VRAM for **−0.41 EM** and `XLM-R` delivers `94%` of LoRA's accuracy at **`177×` lower latency** (`133.4 ms/1k` vs `23.6 s/1k`) on full data.
+- Fine-tuned `Llama-3.2-3B` (`0.75%` trainable parameters, `r=16`) with bilingual LoRA for Hindi-English JSON intent and slot extraction on Amazon MASSIVE 1.1, reaching **67.33 ± 0.27%** Hindi Exact Match (**74.28%** English) vs. **0.20%** zero-shot, **17.10%** 8-shot, **49.58%** TF-IDF+SGD, and **63.50%** `XLM-R-base` over 5 seeds; on a self-written **61-utterance** native-Hindi check set, the Hindi-only adapter kept **91.80%** intent accuracy (**60.66%** EM, single seed) vs. **49.18%** EM for `XLM-R` (5-seed mean).
+- Measured accuracy, VRAM, and latency per 1,000 examples across **21 MASSIVE configurations** (`TF-IDF`, `0/8-shot`, `Qwen3-8B`, `XLM-R`, `MuRIL`, `LoRA`, `QLoRA`; 5 seeds each, 0-shot 1 run) plus **8 fresh-set configurations**, showing that LoRA dominates below `~1.1k` labels (**+15.06 EM** over `XLM-R` at `10%` data), while 4-bit QLoRA saves **2.16 GiB** VRAM for **−0.41 EM** and `XLM-R` delivers `94%` of LoRA's accuracy at **`177×` lower latency** (`133.4 ms/1k` vs `23.6 s/1k`) on full data.
 - Implemented a PyTorch `LoRALinear` layer from scratch with `merge()`/`unmerge()` support and verified exact forward, gradient, and weight-delta parity against `peft`.

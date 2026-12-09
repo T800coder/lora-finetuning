@@ -1,6 +1,6 @@
 # Fresh Hand-Labelled Test Set (Decision A5)
 
-This directory holds Ishitva's fresh **100–200 hand-labelled Hindi (`hi-IN`) examples** used to guard against pretraining contamination of public MASSIVE 1.1 test utterances.
+This directory holds Ishitva's **61 hand-labelled Hindi (`hi-IN`) examples** (Decision A5 planned `100`–`200`) used to guard against pretraining contamination of public MASSIVE 1.1 test utterances.
 
 ## Quick Workflow (Spreadsheet -> Validated JSONL)
 
@@ -26,5 +26,5 @@ python -m lora_ft.data.hand_labelled validate-csv \
 
 ## Provenance (`hi_IN_fresh.jsonl`, `61` Rows Across `60` Intents)
 
-- **Authoring & verification:** All `61` Hindi utterances in `hi_IN_fresh.jsonl` were authored fresh from scratch by Ishitva Yadav and reviewed/approved row-by-row for intent and slot spans. Assistant tooling was used only to serialize the CSV/slot syntax and validate schema rules and zero string overlap against MASSIVE `train`/`dev`/`test`.
-- **Coverage:** `61` utterances covering all `60` MASSIVE intents (`48` with slots, `13` with empty slots `[]`, `11` with repeated slot types), zero overlap with MASSIVE (`sha256: 7f7b31755791ef52ccbcd94119326885d8c427485d9fa21e7186ba5408096074`).
+- **Authoring & verification:** All `61` Hindi utterances in `hi_IN_fresh.jsonl` were authored fresh from scratch by Ishitva Yadav and reviewed/approved row-by-row for intent and slot spans. Assistant tooling was used only to serialize the CSV/slot syntax and validate schema rules and exact-string overlap (case and whitespace normalised, punctuation not) against MASSIVE `train`/`dev`/`test`.
+- **Coverage:** `61` utterances covering all `60` MASSIVE intents (`48` with slots, `13` with empty slots `[]`, `11` with repeated slot types), no exact string overlap with MASSIVE, though `4` rows (`fresh_037`, `fresh_051`, `fresh_069`, `fresh_075`) match a MASSIVE utterance once trailing punctuation is removed (`sha256: 7f7b31755791ef52ccbcd94119326885d8c427485d9fa21e7186ba5408096074`).

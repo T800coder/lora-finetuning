@@ -18,7 +18,7 @@ The full 60-row annotated file is checked in at [`docs/error_analysis_hi.jsonl`]
     - `intent_only`: `201 / 986` (`20.4%`)
     - `both_intent_and_slots`: `141 / 986` (`14.3%`)
     - `invalid_json`: `0 / 986` (`0.0%`)
-- **Hand-read sample:** First `60` exact-match errors sampled deterministically in [`runs/phase4/error_analysis_hi.jsonl`](../runs/phase4/error_analysis_hi.jsonl) / [`docs/error_analysis_hi.jsonl`](error_analysis_hi.jsonl).
+- **Hand-read sample:** The first `60` exact-match errors in test-file order (a deterministic sample, not a random one) in [`runs/phase4/error_analysis_hi.jsonl`](../runs/phase4/error_analysis_hi.jsonl) / [`docs/error_analysis_hi.jsonl`](error_analysis_hi.jsonl).
 
 ---
 
@@ -130,5 +130,5 @@ In 9 of 60 errors (`15.0%`), inspection shows the MASSIVE `hi-IN` gold annotatio
 ## 5. Main Takeaways
 
 1. **Structural mastery is solved:** Fine-tuned `Llama-3.2-3B` achieves `100.00%` JSON schema validity (`0 / 2,974` parse failures). The remaining `33.15%` gap to `100%` EM on `seed42` is semantic/annotation, not formatting.
-2. **Why `hi-IN` trails `en-US` by `7.63` points (`66.70%` vs `74.33%`):** `38.3%` (`23 / 60`) of the sampled Hindi mistakes are either postposition/modifier boundary conventions (`23.3%`, such as `भारत` vs `भारत में` or `तीन` vs `तीन बजे`) or crowd-translation/gold-label errors (`15.0%`), plus `11.7%` literal-MT or fragment utterances (`मतदान` for "polling", bare proper nouns).
+2. **Hindi-specific error sources (`hi-IN` trails `en-US` by `7.63` points, `66.70%` vs `74.33%`):** `38.3%` (`23 / 60`) of the sampled Hindi mistakes are either postposition/modifier boundary conventions (`23.3%`, such as `भारत` vs `भारत में` or `तीन` vs `तीन बजे`) or crowd-translation/gold-label errors (`15.0%`), plus `11.7%` literal-MT or fragment utterances (`मतदान` for "polling", bare proper nouns). These are plausible contributors to the gap, but no English sample was hand-read, so how much of the 7.63 points they explain is not measured.
 3. **Practical implication:** If deployed downstream, normalising trailing Hindi case postpositions (`का`, `की`, `के`, `में`, `पर`) and reporting relaxed span overlap alongside strict Exact Match would reflect true extraction quality more fairly—and motivates building a clean, natively written Hindi contamination-guard evaluation set (Decision **A5**).
