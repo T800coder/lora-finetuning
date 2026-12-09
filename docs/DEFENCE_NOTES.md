@@ -139,6 +139,9 @@ Look directly at our measured Pareto frontier on `hi-IN` (`n = 2,974`):
 | **Rapid schema prototyping before labels exist (1–10 examples total)** | **Few-shot prompting** (ONLY as a cold-start bootstrap) | Zero training time, though 8-shot struggles with 60 strict intent names and 55 slot rules (`17.10%` on `Llama-3.2-3B`, `18.30%` on `Qwen3-8B`). Useful mainly to bootstrap initial labels before LoRA takes over at ~`100+` examples (`1%` `train` = `115` rows already jumps LoRA to `24.29%` EM and `10%` = `1,151` rows hits `53.72%`, beating full classical). |
 | **LoRA / QLoRA wins** | **Low/medium data (`100`–`10k` labels), bilingual transfer, or max Hindi EM** | Dominates `XLM-R` by `+22.12 pp` at `1%` data and `+15.06 pp` at `10%` data, transfers cross-lingually (`en -> hi` `51.45%` dev EM with zero Hindi training rows), and achieves top accuracy (`67.33%` `hi-IN`, `74.33%` `en-US`) with `100%` valid JSON. |
 
+
+Caveat to say out loud if asked: the prompting header lists all 60 valid intents but not the 55 slot types, so the prompted models only learn slot names from their 8 demonstrations. A schema-complete prompt might score higher on slots; the 8-shot numbers are a fair test of this prompt, not an upper bound for prompting.
+
 ---
 
 ### Question 7: What kinds of mistakes did the fine-tuned model still make?

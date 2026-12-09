@@ -42,7 +42,7 @@ All numbers in this document are verified directly from saved run files under `r
 
 ## 3. Main Test Results (Held-Out `test`, `n = 2,974`)
 
-All final rows report **mean ± std over 5 seeds (`42–46`)**, except `Llama-3.2-3B` 0-shot greedy (`1` deterministic seed). Latency is measured end-to-end on the test split after GPU warmup.
+All final rows report **mean ± std over 5 seeds (`42–46`)**, except `Llama-3.2-3B` 0-shot greedy (`1` deterministic seed). Prompting rows use a header that lists all 60 valid intents but not the 55 slot types (see `src/lora_ft/baselines/prompting.py`); slot names are visible only through the `k` demonstrations, so prompting slot F1 and EM are a lower bound for what a schema-complete prompt could reach. Latency is measured end-to-end on the test split after GPU warmup.
 
 ### 3.1 Hindi (`hi-IN` — Headline Locale, `2,841` Dedup Unseen)
 
