@@ -23,3 +23,8 @@ python -m lora_ft.data.hand_labelled validate-csv \
 ```json
 {"id": "fresh_001", "locale": "hi-IN", "partition": "fresh_test", "scenario": "alarm", "intent": "alarm_set", "utt": "कल सुबह छह बजे का अलार्म लगा दो", "slots": [["date", "कल"], ["time", "सुबह छह बजे"]], "target_json": "{\"intent\": \"alarm_set\", \"slots\": [[\"date\", \"कल\"], [\"time\", \"सुबह छह बजे\"]]}", "in_train_exact": false}
 ```
+
+## Provenance (`hi_IN_fresh.jsonl`, `61` Rows Across `60` Intents)
+
+- **Authoring & verification:** All `61` Hindi utterances in `hi_IN_fresh.jsonl` were authored fresh from scratch by Ishitva Yadav and reviewed/approved row-by-row for intent and slot spans. Assistant tooling was used only to serialize the CSV/slot syntax and validate schema rules and zero string overlap against MASSIVE `train`/`dev`/`test`.
+- **Coverage:** `61` utterances covering all `60` MASSIVE intents (`48` with slots, `13` with empty slots `[]`, `11` with repeated slot types), zero overlap with MASSIVE (`sha256: 7f7b31755791ef52ccbcd94119326885d8c427485d9fa21e7186ba5408096074`).
