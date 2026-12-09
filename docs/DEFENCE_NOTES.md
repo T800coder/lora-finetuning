@@ -124,7 +124,7 @@ Following Requirement **R3**, we separated roles strictly:
 - `dev` (`2,033` rows/locale): picks `best_alpha` (Phase 2A), `best_lr` (Phase 2C), `best_r = 16` (Phase 3 sweep), and selects each seed's `best_epoch` checkpoint (`src/lora_ft/training/lora_sft.py`, lines 270–277).
 - `test` (`2,974` rows/locale): untouched until each final configuration is locked, then scored once (plus reported separately on the `in_train_exact`-deduplicated unseen subset of `2,841` Hindi / `2,953` English rows).
 
-Notice the sanity check worked: `dev` (`66.72 ± 0.44%`) and `test` (`66.70 ± 0.31%`) match within `0.02 pp` on `hi-IN` `r = 16`, confirming zero overfitting to validation.
+Notice the sanity check worked: `dev` (`66.72 ± 0.44%`) and `test` (`66.70 ± 0.31%`) match within `0.02 pp` on `hi-IN` `r = 16`, so there is no sign of overfitting to validation.
 
 ---
 
@@ -138,6 +138,9 @@ Look directly at our measured Pareto frontier on `hi-IN` (`n = 2,974`):
 | **100% labelled data + high-throughput production serving** | **Fine-tuned encoder (`XLM-R-base`)** | Reaches **`63.50%`** `hi-IN` EM (`94%` of bilingual LoRA's `67.33%`) at **`133.4 ms/1k`** (`177×` faster than `Llama-3.2-3B` LoRA's `23.6 s/1k`) and `4.29 GiB` VRAM. |
 | **Rapid schema prototyping before labels exist (1–10 examples total)** | **Few-shot prompting** (ONLY as a cold-start bootstrap) | Zero training time, though 8-shot struggles with 60 strict intent names and 55 slot rules (`17.10%` on `Llama-3.2-3B`, `18.30%` on `Qwen3-8B`). Useful mainly to bootstrap initial labels before LoRA takes over at ~`100+` examples (`1%` `train` = `115` rows already jumps LoRA to `24.29%` EM and `10%` = `1,151` rows hits `53.72%`, beating full classical). |
 | **LoRA / QLoRA wins** | **Low/medium data (`100`–`10k` labels), bilingual transfer, or max Hindi EM** | Dominates `XLM-R` by `+22.12 pp` at `1%` data and `+15.06 pp` at `10%` data, transfers cross-lingually (`en -> hi` `51.45%` dev EM with zero Hindi training rows), and achieves top accuracy (`67.33%` `hi-IN`, `74.33%` `en-US`) with `100%` valid JSON. |
+
+
+Caveat to say out loud if asked: the prompting header lists all 60 valid intents but not the 55 slot types, so the prompted models only learn slot names from their 8 demonstrations. A schema-complete prompt might score higher on slots; the 8-shot numbers are a fair test of this prompt, not an upper bound for prompting.
 
 ---
 
@@ -153,9 +156,21 @@ Even the best monolingual Hindi LoRA model makes `986` Exact-Match errors out of
 
 ---
 
+### Question 8: Does the fresh 61-utterance set prove there is no contamination?
+
+**30-second spoken answer:**
+"No, and I would not claim that. It is a sanity check. I wrote 61 Hindi commands, one or two per intent. The seed-42 Hindi adapter kept 91.8% intent accuracy, 56 of 61, and its Exact Match fell from 66.85% on MASSIVE to 60.66%. If the model had only memorised MASSIVE test strings, I would expect a much bigger collapse, so this is consistent with real task learning. But with 61 examples the 95% interval on 60.66% runs from about 48% to 72%, the LoRA rows are one seed, and 4 of my 61 sentences turned out to match MASSIVE once punctuation is stripped. The next step would be a few hundred fresh utterances, a punctuation-normalised overlap check, and all five seeds."
+
+**Likely follow-ups and honest answers:**
+- *"Your lead over XLM-R grows to 11.48 points. Is that real?"* The direction matches EM and Slot F1, but 11.48 points is 7 utterances against a single LoRA seed, so the size is uncertain.
+- *"Why does the bilingual adapter win on MASSIVE but lose here?"* 57.38% vs 60.66% is 2 utterances apart; on 61 examples that is within noise.
+- *"Why is fresh-set latency double?"* Adapters were decoded at batch size 8 there versus 64 on MASSIVE; per-example cost rises at small batch, so the two latencies are not comparable.
+
+---
+
 ## 3. Whiteboard Walkthrough: Hand-Written `LoRALinear` & Training Loop
 
-In interviews, you may be asked to implement a LoRA layer and an SFT training loop from memory without `peft` or `trl`. Here is every piece of [`src/lora_ft/models/lora_layer.py`](../src/lora_ft/models/lora_layer.py) and [`src/lora_ft/training/lora_sft.py`](../src/lora_ft/training/lora_sft.py).
+Be precise about one point: every reported training run used `peft`; `LoRALinear` is a hand-written reference implementation verified against `peft` in tests, not the layer used in the experiments. In interviews, you may be asked to implement a LoRA layer and an SFT training loop from memory without `peft` or `trl`. Here is every piece of [`src/lora_ft/models/lora_layer.py`](../src/lora_ft/models/lora_layer.py) and [`src/lora_ft/training/lora_sft.py`](../src/lora_ft/training/lora_sft.py).
 
 ### 3.1 Hand-Written `LoRALinear` (`src/lora_ft/models/lora_layer.py`)
 

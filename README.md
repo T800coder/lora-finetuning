@@ -25,19 +25,21 @@ All final rows report **mean ± std over 5 seeds (`42–46`)**, except `Llama-3.
 | `google/muril-base-cased` (`lr=5e-5`) | 26.05 ± 2.07% | 25.44 ± 1.93% | — | 127.9 (GPU) | 3.67 GiB |
 | `Qwen/Qwen3-8B` 4-bit 8-shot | 18.30 ± 1.96% | 17.37 ± 1.86% | 20.81 ± 2.34% | 247,115.8 (GPU) | 14.52 GiB |
 | `Llama-3.2-3B` `bf16` 8-shot | 17.10 ± 2.03% | 16.26 ± 1.98% | 18.68 ± 1.84% | 78,767.8 (GPU) | 10.81 GiB |
-| `Llama-3.2-3B` `bf16` 0-shot | 0.20 ± 0.00% | 0.11 ± 0.00% | 0.87 ± 0.00% | 54,536.6 (GPU) | 11.44 GiB |
+| `Llama-3.2-3B` `bf16` 0-shot (1 run) | 0.20% | 0.11% | 0.87% | 54,536.6 (GPU) | 11.44 GiB |
 
 ### Key Findings
 
-1. **LoRA dominates in accuracy, low-data efficiency, and schema adherence:** Training only **`0.7511%`** of `Llama-3.2-3B` (`24,313,856 / 3,237,063,680` params, `r=16`) achieves `100.00%` valid JSON and beats `XLM-R-base` by **+3.83 EM** on `hi-IN`. On `10%` of the Hindi training split (`1,151` rows), LoRA scores **53.72 ± 0.55%** EM—beating `100%`-data Classical TF-IDF+SGD (`49.58%`) and `10%` `XLM-R` (`38.66%`). At `1%` data (`115` rows), LoRA reaches **24.29%** EM while `XLM-R` collapses to **2.17%**.
-2. **Few-shot prompting fails on large strict schemas:** Even 4-bit `Qwen3-8B` 8-shot only reaches `18.30%` `hi-IN` EM while taking `247.1 s/1k` examples (`10.5×` slower than LoRA).
+1. **LoRA dominates in accuracy, low-data efficiency, and schema adherence:** Training only **`0.7511%`** of `Llama-3.2-3B` (`24,313,856 / 3,237,063,680` params, `r=16`) achieves `100.00%` valid Hindi JSON and beats `XLM-R-base` by **+3.83 EM** on `hi-IN` with the bilingual adapter (**+3.20 EM** for the Hindi-only adapter, which sees exactly the same `11,514` Hindi rows as `XLM-R`). On `10%` of the Hindi training split (`1,151` rows), LoRA scores **53.72 ± 0.55%** EM—beating `100%`-data Classical TF-IDF+SGD (`49.58%`) and `10%` `XLM-R` (`38.66%`). At `1%` data (`115` rows), LoRA reaches **24.29%** EM while `XLM-R` collapses to **2.17%**.
+2. **Few-shot prompting fails on large strict schemas:** Even 4-bit `Qwen3-8B` 8-shot only reaches `18.30%` `hi-IN` EM while taking `247.1 s/1k` examples (`10.5×` slower than LoRA). The prompt lists all 60 valid intents but not the 55 slot types (the model only sees the slot names that appear in its 8 demonstrations), so part of this gap may be prompt design rather than model capacity; slot F1 is the metric most affected.
 3. **4-bit QLoRA trades speed for VRAM:** `qlora_4bit_r16` saves **2.16 GiB** of Hindi training peak VRAM (`5.71 GiB` vs `7.87 GiB`) for only **−0.41 EM** on `hi-IN`, while running `1.49×` slower at unmerged inference.
 4. **Encoders & classical win on serving latency at full data:** With all `11,514` labels, `XLM-R-base` achieves `94%` of LoRA's Hindi Exact Match (`63.50%`) at **`177×` lower latency** (`133.4 ms/1k`).
-5. **Why `hi-IN` trails `en-US` by `7.63` points (`66.70%` vs `74.33%`):** Hand-reading 60 Hindi test mistakes ([`docs/ERROR_ANALYSIS.md`](docs/ERROR_ANALYSIS.md)) shows **`23.3%`** are postposition/modifier span differences (`भारत` vs `भारत में`, `तीन बजे` vs `तीन`) and **`15.0%`** are crowd-translation/gold-label noise in MASSIVE `hi-IN`.
+5. **What the Hindi errors look like (`hi-IN` trails `en-US` by `7.63` points, `66.70%` vs `74.33%`):** Hand-reading 60 Hindi test mistakes ([`docs/ERROR_ANALYSIS.md`](docs/ERROR_ANALYSIS.md)) shows **`23.3%`** are postposition/modifier span differences (`भारत` vs `भारत में`, `तीन बजे` vs `तीन`) and **`15.0%`** are crowd-translation/gold-label noise in MASSIVE `hi-IN`. No matching English sample was hand-read, so how much of the 7.63-point gap these categories explain is not measured.
 
 ### Contamination-Guard Evaluation (`Decision A5`, `n = 61` Fresh Native Hindi)
 
-Scored on **61 brand-new native-Hindi utterances** across all **60 intents** ([`data/hand_labelled/hi_IN_fresh.jsonl`](data/hand_labelled/hi_IN_fresh.jsonl), zero overlap with MASSIVE, SLURM Job `427269`):
+Scored on **61 native-Hindi utterances written for this project** across all **60 intents** ([`data/hand_labelled/hi_IN_fresh.jsonl`](data/hand_labelled/hi_IN_fresh.jsonl), SLURM Job `427269`). No utterance matches MASSIVE as an exact string, but all 61 end in punctuation (MASSIVE utterances almost never do) and the overlap check only normalised case and whitespace. Once trailing punctuation is removed, **4 of 61 match a MASSIVE utterance**: `fresh_037` (train `4805`), `fresh_051` (train `3042`), `fresh_069` (test `3030`) and `fresh_075` (train `4639`). The other 57 have no match even after that normalisation.
+
+Read this table with three caveats: (1) `n = 61`, so one utterance moves a score by `1.64 pp`, and the 95% Wilson interval around `60.66%` (`37 / 61`) is `48.1%` to `71.9%`; (2) the three LoRA/QLoRA rows are **one seed (42)** while the encoder, classical and 8-shot rows are 5-seed means; (3) adapters were decoded at batch size `8` here versus `64` on MASSIVE, so latencies are not comparable with the main table.
 
 | Run | EM | Intent Acc | Slot F1 | Latency `ms/1k` |
 |---|---:|---:|---:|---:|
@@ -50,7 +52,7 @@ Scored on **61 brand-new native-Hindi utterances** across all **60 intents** ([`
 | `Qwen/Qwen3-8B` 4-bit 8-shot (5 seeds) | 18.36 ± 4.69% | 85.25 ± 3.67% | 16.49 ± 3.44% | 403,969.5 (GPU) |
 | `Llama-3.2-3B` 0-shot | 0.00% | 52.46% | 0.00% | 104,605.8 (GPU) |
 
-On unseen native Hindi with realistic modern/code-switched entities (`Swiggy`, `Uber`, `Blinding Lights`, `NVIDIA`, `वंदे भारत`), LoRA reaches **91.80%** intent accuracy (ruling out benchmark memorization) and widens its Exact-Match lead over `XLM-R-base` from `+3.20 pp` on MASSIVE to **`+11.48 pp`** (`60.66%` vs `49.18%`).
+On this fresh set, which includes modern entities and English-script words in `10 / 61` utterances (`Swiggy`, `Uber`, `Blinding Lights`, `NVIDIA`), the Hindi-only LoRA adapter keeps **91.80%** intent accuracy (`56 / 61`) and its Exact Match falls from `66.85%` (same seed-42 checkpoint on MASSIVE test) to `60.66%`. That is consistent with the model having learnt the task rather than memorised MASSIVE, but 61 utterances and one seed cannot rule contamination out. Its Exact-Match lead over `XLM-R-base` is `+11.48 pp` (`60.66%` vs `49.18%`, about 7 utterances) versus `+3.20 pp` on MASSIVE; the direction is encouraging, the size is uncertain. The bilingual adapter, best on MASSIVE, scores `57.38%` here.
 
 ---
 
