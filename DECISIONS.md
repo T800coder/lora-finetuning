@@ -1,6 +1,6 @@
 # Project Decisions & Specification Baseline
 
-Status: **Phase 1 & Phase 2A (Data Splits, Metrics, Classical Baseline)**
+Status: **Phase 0–5 Complete (Pre-Release)**
 Owner: Ishitva Yadav
 Source brief: `/Users/ishitvayadav/Downloads/lora_finetuning_design.md`
 
@@ -100,3 +100,16 @@ Source brief: `/Users/ishitvayadav/Downloads/lora_finetuning_design.md`
    - **Decision**: Select `meta-llama/Llama-3.2-3B` as the primary base model (`2.56×` Hindi fertility cuts Hindi sequence length by 41% vs Qwen3's `4.33×` and fits comfortably in `8.30 GiB` bf16 / `5.79 GiB` QLoRA on 1 L40S).
 3. **Commercial API scope (`B5` / `C2`) — RESOLVED (`$0` / Local Open Only)**:
    No commercial API calls; keep total budget at `$0` and use local 4-bit `Qwen/Qwen3-8B` for the larger-model comparison.
+
+---
+
+## Completed Phases Summary (P1–P5)
+
+- **Phase 1 (Data Splits):** Canonical splits and `1%` (`115`) / `10%` (`1,151`) stratified subsets frozen under `data/processed/massive-1.1/` (`combined_sha256: 374ca4485055a09d675f9e1db7e2ce3d6063d40b42486a9d0d5a9700980a20ad`).
+- **Phase 2 (Baselines, SLURM Jobs `426254`, `426392`, `426255` + CPU Classical):** Completed Classical TF-IDF+SGD (`hi-IN` & `en-US`), `Llama-3.2-3B` 0-shot and 8-shot, `Qwen/Qwen3-8B` 4-bit 8-shot, `XLM-R-base` (`100%`, `10%`, `1%`), and `MuRIL-base-cased`.
+- **Phase 3 (Fine-Tuning, SLURM Jobs `426256`, `426401`, `426402`):** 3-seed `dev` rank sweep (`r ∈ {4, 8, 16, 32}`) selected **`r = 16`** (`66.72%` dev EM, `0.7511%` trainable params). Completed 5-seed final `bf16` LoRA (`hi-IN`, `en-US`, bilingual `hi+en`, `D4` `1%` & `10%`) and 4-bit NF4 QLoRA (`hi-IN`, `en-US`). Best seed-42 adapters staged on Prajna under `~/lora-finetuning/runs/phase3/final_*/adapter_seed42/`.
+- **Phase 4–5 (Evaluation, R8 Error Analysis, Docs):** Generated [`docs/RESULTS.md`](docs/RESULTS.md), hand-categorised `60` `hi-IN` test errors in [`docs/error_analysis_hi.jsonl`](docs/error_analysis_hi.jsonl) / [`docs/ERROR_ANALYSIS.md`](docs/ERROR_ANALYSIS.md), wrote [`docs/DEFENCE_NOTES.md`](docs/DEFENCE_NOTES.md), and finalized [`README.md`](README.md).
+- **Remaining Optional Release Actions:**
+  1. Optional **A5** hand-labelled Hindi contamination-guard evaluation set (`100–200` fresh utterances created by user).
+  2. Public **GitHub** push (`git push`) once user confirms repository name/remote.
+  3. **Hugging Face** adapter upload (`final_lora_r16_bilingual/adapter_seed42` & `final_lora_r16_hi/adapter_seed42` on Prajna) with Llama 3.2 Community License attribution.

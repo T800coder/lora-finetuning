@@ -1,52 +1,136 @@
 # Hindi-English Intent & Slot Extraction (LoRA / QLoRA)
 
-Controlled study on **Amazon MASSIVE 1.1** (`hi-IN` headline + `en-US` parallel comparison) evaluating when fine-tuning a small open LLM with LoRA/QLoRA beats classical baselines, zero/few-shot prompting, a fine-tuned multilingual encoder, and a larger local open model on **Exact Match**, measured cost, and latency.
+Controlled empirical study on **Amazon MASSIVE 1.1** (`hi-IN` headline + `en-US` parallel comparison, 60 intents, 55 slot types) answering one question with measured evidence:
 
-See [`DECISIONS.md`](DECISIONS.md) for all locked decisions, fixed requirements (`R1`–`R9`), and phase gates.
+> *When does fine-tuning a small open language model (`meta-llama/Llama-3.2-3B`) with LoRA/QLoRA beat cheaper options (classical TF-IDF + SGD, zero/few-shot prompting, fine-tuned multilingual encoders) and a larger local open model (`Qwen/Qwen3-8B` 4-bit), once accuracy (**Exact Match**), measured GPU/CPU latency, and VRAM are all counted?*
+
+- Full decisions & requirements (`R1`–`R9`): [`DECISIONS.md`](DECISIONS.md)
+- Complete experimental tables & ablations: [`docs/RESULTS.md`](docs/RESULTS.md)
+- Hand-categorised error analysis (`n = 60`, R8): [`docs/ERROR_ANALYSIS.md`](docs/ERROR_ANALYSIS.md)
+- Interview defence notes & `LoRALinear` walkthrough: [`docs/DEFENCE_NOTES.md`](docs/DEFENCE_NOTES.md)
+
+---
+
+## Headline Results (`hi-IN` & `en-US` Held-Out Test, `n = 2,974`)
+
+All final rows report **mean ± std over 5 seeds (`42–46`)**, except `Llama-3.2-3B` 0-shot greedy (`1` deterministic seed). All GPU runs were measured on a single **NVIDIA L40S (44.4 GiB)** node; classical baselines ran on CPU.
+
+| Method | `hi-IN` EM (Headline) | `hi-IN` Unseen EM (`n=2,841`) | `en-US` EM | Latency `ms/1k` (`hi-IN`) | Eval Peak VRAM |
+|---|---:|---:|---:|---:|---:|
+| **`Llama-3.2-3B` LoRA `r=16` (`hi+en` bilingual)** | **67.33 ± 0.27%** | **66.45 ± 0.28%** | 74.28 ± 0.30% | 23,558.8 (GPU) | 9.53 GiB |
+| `Llama-3.2-3B` LoRA `r=16` (monolingual) | 66.70 ± 0.31% | 65.85 ± 0.34% | **74.33 ± 0.11%** | 23,802.4 (GPU) | 9.53 GiB |
+| `Llama-3.2-3B` 4-bit NF4 QLoRA `r=16` | 66.29 ± 0.41% | 65.41 ± 0.43% | 74.08 ± 0.57% | 35,445.2 (GPU) | 8.45 GiB |
+| `FacebookAI/xlm-roberta-base` (`lr=5e-5`) | 63.50 ± 0.19% | 62.48 ± 0.21% | 70.78 ± 0.25% | **133.4 (GPU)** | **4.29 GiB** |
+| `Classical TF-IDF + SGD` (`alpha=1e-5`) | 49.58 ± 0.99% | 48.16 ± 0.99% | 54.16 ± 1.38% | **62.8 (CPU)** | CPU |
+| `google/muril-base-cased` (`lr=5e-5`) | 26.05 ± 2.07% | 25.44 ± 1.93% | — | 127.9 (GPU) | 3.67 GiB |
+| `Qwen/Qwen3-8B` 4-bit 8-shot | 18.30 ± 1.96% | 17.37 ± 1.86% | 20.81 ± 2.34% | 247,115.8 (GPU) | 14.52 GiB |
+| `Llama-3.2-3B` `bf16` 8-shot | 17.10 ± 2.03% | 16.26 ± 1.98% | 18.68 ± 1.84% | 78,767.8 (GPU) | 10.81 GiB |
+| `Llama-3.2-3B` `bf16` 0-shot | 0.20 ± 0.00% | 0.11 ± 0.00% | 0.87 ± 0.00% | 54,536.6 (GPU) | 11.44 GiB |
+
+### Key Findings
+
+1. **LoRA dominates in accuracy, low-data efficiency, and schema adherence:** Training only **`0.7511%`** of `Llama-3.2-3B` (`24,313,856 / 3,237,063,680` params, `r=16`) achieves `100.00%` valid JSON and beats `XLM-R-base` by **+3.83 EM** on `hi-IN`. On `10%` of the Hindi training split (`1,151` rows), LoRA scores **53.72 ± 0.55%** EM—beating `100%`-data Classical TF-IDF+SGD (`49.58%`) and `10%` `XLM-R` (`38.66%`). At `1%` data (`115` rows), LoRA reaches **24.29%** EM while `XLM-R` collapses to **2.17%**.
+2. **Few-shot prompting fails on large strict schemas:** Even 4-bit `Qwen3-8B` 8-shot only reaches `18.30%` `hi-IN` EM while taking `247.1 s/1k` examples (`10.5×` slower than LoRA).
+3. **4-bit QLoRA trades speed for VRAM:** `qlora_4bit_r16` saves **2.16 GiB** of Hindi training peak VRAM (`5.71 GiB` vs `7.87 GiB`) for only **−0.41 EM** on `hi-IN`, while running `1.49×` slower at unmerged inference.
+4. **Encoders & classical win on serving latency at full data:** With all `11,514` labels, `XLM-R-base` achieves `94%` of LoRA's Hindi Exact Match (`63.50%`) at **`177×` lower latency** (`133.4 ms/1k`).
+5. **Why `hi-IN` trails `en-US` by `7.63` points (`66.70%` vs `74.33%`):** Hand-reading 60 Hindi test mistakes ([`docs/ERROR_ANALYSIS.md`](docs/ERROR_ANALYSIS.md)) shows **`23.3%`** are postposition/modifier span differences (`भारत` vs `भारत में`, `तीन बजे` vs `तीन`) and **`15.0%`** are crowd-translation/gold-label noise in MASSIVE `hi-IN`.
+
+---
 
 ## Repository Layout
 
 ```
-configs/          Experiment YAML configs (phase0.yaml, ...)
-scripts/          Prajna staging & SLURM launchers (run_phase0.sh, prajna_phase0.slurm, ...)
+configs/                      Experiment YAML configs (phase0.yaml)
+data/hand_labelled/           Protocol & placeholder for optional A5 hand-labelled set
+docs/
+  RESULTS.md                  Complete tables, ablations, data-efficiency curve, resume lines
+  ERROR_ANALYSIS.md           R8 hand-categorised Hindi error analysis (60 sampled errors)
+  error_analysis_hi.jsonl     Annotated 60-row JSONL behind ERROR_ANALYSIS.md
+  DEFENCE_NOTES.md            Interview Q&A + LoRALinear & SFT training-loop walkthroughs
+scripts/
+  download_models.py          Stage Hugging Face models for offline compute nodes
+  run_phase0.sh               Phase 0 staging & execution helper
+  prajna_phase0.slurm         Phase 0 SLURM job (fertility, VRAM, 1-step smoke check)
+  prajna_phase2b_prompting.slurm   Phase 2B (Llama-3.2-3B 0/8-shot, Qwen3-8B 4-bit 8-shot)
+  prajna_phase2c_encoders.slurm    Phase 2C (XLM-R-base, MuRIL-base-cased, D4 1%/10%)
+  prajna_phase3_lora_sweep.slurm   Phase 3 dev rank sweep (r=4,8,16,32) & en/bilingual
+  prajna_phase3_final_lora.slurm   Phase 3 5-seed final bf16 LoRA + D4 1%/10%
+  prajna_phase3_final_qlora.slurm  Phase 3 5-seed final 4-bit QLoRA
+  prajna_phase4_postprocess.slurm  Phase 4 table aggregation & error sampling
 src/lora_ft/
-  data/           Direct Amazon MASSIVE 1.1 downloader, checksums, duplicate-slot inspector
-  models/         Hand-written PyTorch LoRA layer verified against PEFT (R6)
-  phase0/         Tokenizer fertility, VRAM footprint, and 1-step smoke training probes
-  manifest.py     Run manifest writer (git commit, data SHA-256, model ID, config, seed)
-tests/            Unit and parity tests
+  data/massive.py             Direct Amazon MASSIVE 1.1 downloader + inspection
+  data/splits.py              Deterministic canonical splits + SHA-256 manifest + D4 subsets
+  models/lora_layer.py        Hand-written PyTorch LoRALinear + merge/unmerge + injection (R6)
+  baselines/classical.py      Phase 2A TF-IDF + SGD intent & BIO slot baseline (R1)
+  baselines/prompting.py      Phase 2B 0-shot / k-shot prompting + timing harness (R2, B5)
+  baselines/encoder.py        Phase 2C multilingual encoder intent + BIO slot baseline (B4)
+  training/lora_sft.py        Phase 3 LoRA / QLoRA SFT trainer (prompt masking, grad accum)
+  eval/metrics.py             Strict JSON parser, Exact Match, Unseen EM, Slot Micro-F1
+  eval/report.py              Results table aggregator & R8 error sampler
+  phase0/probe.py             Tokenizer fertility & VRAM probes
+  manifest.py                 Reproducibility manifest writer (git commit, data SHA-256, env, R7)
+tests/                        32 unit & PEFT-parity tests (R6)
 ```
 
-## Phase 0 Setup & Verification
+---
 
-### 1. Local Verification
+## Reproduction Guide
+
+### 1. Local Environment & Tests
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
-pytest
+pytest          # runs 32 unit tests including LoRALinear parity vs PEFT (R6)
+ruff check src tests
+mypy src
 ```
 
-Download and inspect Amazon MASSIVE 1.1 (`hi-IN` and `en-US`), including duplicate-slot statistics:
+### 2. Data Preparation & Classical Baseline (Phase 0–2A, CPU)
 
 ```bash
+# Download & inspect Amazon MASSIVE 1.1 (hi-IN + en-US)
 python -m lora_ft.data.massive \
   --data-dir data/raw/massive-1.1 \
   --report-out runs/phase0/massive_inspection.json
+
+# Freeze canonical splits + 1%/10% D4 subsets + split manifest
+python -m lora_ft.data.splits \
+  --raw-dir data/raw/massive-1.1 \
+  --out-dir data/processed/massive-1.1
+
+# Run Phase 2A TF-IDF + SGD baseline (dev alpha sweep + 5-seed test)
+python -m lora_ft.baselines.classical --locale hi-IN
+python -m lora_ft.baselines.classical --locale en-US
 ```
 
-### 2. Prajna Cluster Phase 0
+### 3. GPU Experiments (Prajna SLURM / Single GPU, Offline Node Mode)
 
-Prajna compute nodes are offline, so Phase 0 runs in two steps:
+Stage models on the login node with `HF_TOKEN` inside a gitignored `.env`, then submit phases in order:
 
-1. **Login node** (with optional `.env` containing `HF_TOKEN` for gated Llama 3.2 / Gemma 3 checkpoints):
-   ```bash
-   bash scripts/run_phase0.sh --mode prep
-   ```
-2. **Compute node** (1 GPU on `dgx` partition):
-   ```bash
-   sbatch scripts/prajna_phase0.slurm
-   ```
+```bash
+bash scripts/run_phase0.sh --mode prep
+sbatch scripts/prajna_phase0.slurm
+sbatch scripts/prajna_phase2b_prompting.slurm
+sbatch scripts/prajna_phase2c_encoders.slurm
+sbatch scripts/prajna_phase3_lora_sweep.slurm
+sbatch scripts/prajna_phase3_final_lora.slurm
+sbatch scripts/prajna_phase3_final_qlora.slurm
+```
 
-Outputs are saved under `runs/phase0/` (`massive_inspection.json`, `model_staging.json`, `phase0_report.json`, `phase0_summary.md`, `manifest.json`).
+Aggregate saved run files and extract an R8 error-analysis sample:
+
+```bash
+python -m lora_ft.eval.report \
+  --runs-dir runs \
+  --out-md runs/results_table.md \
+  --out-json runs/results_table.json
+```
+
+---
+
+## Licences & Attribution
+
+- **Dataset:** Amazon MASSIVE 1.1 is released under **CC BY 4.0**.
+- **Base Models:** `meta-llama/Llama-3.2-3B` is governed by the **Llama 3.2 Community License** ("Built with Llama"); `Qwen/Qwen3-8B` and `Qwen3-1.7B/4B-Base` are Apache 2.0; `FacebookAI/xlm-roberta-base` is MIT; `google/muril-base-cased` is Apache 2.0.
